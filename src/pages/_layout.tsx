@@ -29,38 +29,26 @@ const NAV_ITEMS = [
 function LevelSwitcher() {
   const level = useLevel();
   const setLevel = useSetLevel();
+  const currentLevel = LEVELS.find((option) => option.id === level) ?? LEVELS[0];
+
   return (
-    /* Outer scroll container: horizontal-only pan so swipes here never
-       bubble up and scroll the whole page on mobile. */
-    <div className="overflow-x-auto overscroll-x-contain touch-pan-x [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-      <div
-        role="group"
+    <label className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/90 py-1.5 pl-3 pr-2 shadow-sm ring-1 ring-violet-200 backdrop-blur focus-within:ring-4 focus-within:ring-violet-200/70">
+      <GraduationCap className="size-4 shrink-0 text-violet-600" aria-hidden />
+      <span className="hidden text-xs font-bold text-slate-600 md:inline">Grade</span>
+      <span className="text-sm" aria-hidden>{currentLevel.emoji}</span>
+      <select
+        value={level}
+        onChange={(event) => void setLevel(event.target.value as Level)}
         aria-label="Choose grade level"
-        className="inline-flex items-center gap-1 rounded-full bg-white/85 backdrop-blur ring-1 ring-violet-200 p-1 shadow-sm min-w-max"
+        className="min-w-0 cursor-pointer rounded-full border border-violet-100 bg-violet-50 px-2 py-1 text-sm font-bold text-slate-800 outline-none hover:bg-violet-100"
       >
-        <GraduationCap className="size-4 ml-2 text-violet-600" aria-hidden />
         {LEVELS.map((lvl) => {
-          const isActive = level === lvl.id;
           return (
-            <button
-              key={lvl.id}
-              type="button"
-              onClick={() => setLevel(lvl.id as Level)}
-              aria-pressed={isActive}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs md:text-sm font-bold transition-all",
-                isActive
-                  ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-orange-400 text-white shadow"
-                  : "text-slate-700 hover:bg-violet-50",
-              )}
-            >
-              <span aria-hidden>{lvl.emoji}</span>
-              <span>{lvl.label}</span>
-            </button>
+            <option key={lvl.id} value={lvl.id}>{lvl.label}</option>
           );
         })}
-      </div>
-    </div>
+      </select>
+    </label>
   );
 }
 
@@ -104,7 +92,7 @@ export default function Layout() {
             </span>
           </NavLink>
 
-          <div className="order-3 sm:order-2 w-full sm:w-auto sm:ml-2">
+          <div className="order-3 w-full sm:order-2 sm:ml-2 sm:w-auto">
             <LevelSwitcher />
           </div>
 
