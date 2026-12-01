@@ -15,6 +15,7 @@ import ProgressPage from "./pages/progress";
 import DailyChallengePage from "./pages/daily";
 import AboutPage from "./pages/about";
 import ProfilesPage from "./pages/profiles";
+import ParentsPage from "./pages/parents";
 import { AppErrorBoundary } from "./components/system/AppErrorBoundary";
 
 // NOTE(ai): DO NOT REMOVE — (ROUTER BASE) keep this or deep links for playback under /<id>/ in bizchat break.
@@ -56,6 +57,7 @@ function App() {
                   <Route path="states/learn/:groupId" element={<StatesLearnPage />} />
                   <Route path="learn/:activityId" element={<LearnPage />} />
                   <Route path="about" element={<AboutPage />} />
+                  <Route path="parents" element={<ParentsPage />} />
                   <Route path="profiles" element={<ProfilesPage />} />
                   {/* NOTE(ai): DO NOT REMOVE — catch-all 404 page */}
                   <Route path="*" element={<NotFoundPage />} />

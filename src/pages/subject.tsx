@@ -1,5 +1,6 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Star, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Shuffle, Star, Zap } from "lucide-react";
 import { ACTIVITY_LEARN_DATA } from "@/lib/activity-learn-data";
 import {
   useActivities,
@@ -9,14 +10,76 @@ import {
   totalActivitiesForSubject,
   useLevel,
   useSetLevel,
-  useTotalActivitiesForSubject,
 } from "@/lib/brainy-hooks";
-import { DAILY_CHALLENGE_ID, getActivitiesForLevel, LEVELS, QUESTIONS_PER_ROUND, type Level, type SubjectId } from "@/lib/brainy-data";
+import { DAILY_CHALLENGE_ID, getActivitiesForLevel, LEVELS, QUESTIONS_PER_ROUND, type Activity, type Level, type SubjectId } from "@/lib/brainy-data";
 import { Shimmer } from "@/components/brainy/Shimmer";
 import { cn } from "@/lib/utils";
 
 interface SubjectPageProps {
   subjectId: SubjectId;
+}
+
+interface ConversationStarter {
+  id: string;
+  activityTitle: string;
+  activityEmoji: string;
+  prompt: string;
+}
+
+const STARTERS_PER_SET = 5;
+
+const THINKING_FOLLOW_UPS = [
+  "What evidence supports your idea?",
+  "What might someone who disagrees say?",
+  "Can you think of another possible answer?",
+  "What is the most important clue here?",
+  "How would your answer change in a different situation?",
+  "What assumption are we making?",
+];
+
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function getRandomConversationStarters(
+  activities: Activity[],
+  count: number,
+  excludeIds: string[] = [],
+): ConversationStarter[] {
+  const pool = activities.flatMap((activity) =>
+    activity.questions.map((question, index) => {
+      const followUp = THINKING_FOLLOW_UPS[index % THINKING_FOLLOW_UPS.length];
+      return {
+        id: `${activity.id}:${question.id}`,
+        activityTitle: activity.title,
+        activityEmoji: activity.emoji,
+        prompt: `${question.prompt} Follow-up: ${followUp}`,
+      };
+    }),
+  );
+
+  if (pool.length <= count) return shuffle(pool);
+
+  const excluded = new Set(excludeIds);
+  const eligible = pool.filter((starter) => !excluded.has(starter.id));
+  if (eligible.length >= count) return shuffle(eligible).slice(0, count);
+
+  if (eligible.length > 0) {
+    const selected = shuffle(eligible);
+    const selectedIds = new Set(selected.map((starter) => starter.id));
+    const fill = shuffle(pool.filter((starter) => !selectedIds.has(starter.id))).slice(
+      0,
+      count - selected.length,
+    );
+    return shuffle([...selected, ...fill]).slice(0, count);
+  }
+
+  return shuffle(pool).slice(0, count);
 }
 
 export default function SubjectPage({ subjectId }: SubjectPageProps) {
@@ -26,6 +89,7 @@ export default function SubjectPage({ subjectId }: SubjectPageProps) {
   const { data: activities, isLoading } = useActivities(subjectId);
   const { data: progress } = useProgress();
   const completedIds = useCompletedActivityIds();
+  const [starterSet, setStarterSet] = useState<ConversationStarter[]>([]);
 
   const total = totalActivitiesForSubject(subjectId);
   const subjectLevels = LEVELS.filter(({ id }) =>
@@ -36,6 +100,29 @@ export default function SubjectPage({ subjectId }: SubjectPageProps) {
     progress?.results
       .filter((r) => r.subjectId === subjectId && r.activityId !== DAILY_CHALLENGE_ID)
       .reduce((s, r) => s + r.starsEarned, 0) ?? 0;
+  const hasStarterPool = useMemo(
+    () => (activities?.some((activity) => activity.questions.length > 0) ?? false),
+    [activities],
+  );
+
+  useEffect(() => {
+    if (!activities || activities.length === 0) {
+      setStarterSet([]);
+      return;
+    }
+    setStarterSet(getRandomConversationStarters(activities, STARTERS_PER_SET));
+  }, [activities, subjectId, level]);
+
+  function handleNewStarterSet() {
+    if (!activities || activities.length === 0) return;
+    setStarterSet((current) =>
+      getRandomConversationStarters(
+        activities,
+        STARTERS_PER_SET,
+        current.map((starter) => starter.id),
+      ),
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -91,6 +178,50 @@ export default function SubjectPage({ subjectId }: SubjectPageProps) {
           )}
         </div>
       </header>
+
+      {/* ── Random Critical Thinking Set ────────────────────────────────── */}
+      <section className="rounded-3xl border bg-card shadow-sm p-5 md:p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-lg md:text-xl font-extrabold">Random Critical Thinking Set</h2>
+            <p className="text-sm text-muted-foreground">
+              Fresh, grade-level questions from {subject?.name ?? "this subject"} to spark deeper conversation.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleNewStarterSet}
+            disabled={isLoading || !hasStarterPool}
+            className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Shuffle className="size-3.5" />
+            New Random Set
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {Array.from({ length: STARTERS_PER_SET }).map((_, i) => (
+              <Shimmer key={i} className="h-28" />
+            ))}
+          </div>
+        ) : starterSet.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {starterSet.map((starter) => (
+              <article key={starter.id} className="rounded-2xl border bg-card p-4 shadow-sm space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  {starter.activityEmoji} {starter.activityTitle}
+                </p>
+                <p className="text-sm leading-relaxed">{starter.prompt}</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No starter questions are available for this grade level yet.
+          </p>
+        )}
+      </section>
 
       {/* ── Learn First ──────────────────────────────────────────────────── */}
       {activities && activities.some((a) => (ACTIVITY_LEARN_DATA[a.id]?.length ?? 0) > 0) && (
